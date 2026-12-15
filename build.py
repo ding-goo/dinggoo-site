@@ -3,9 +3,12 @@
   source/privacy-policy.ar.md + .en.md → privacy/index.html   (the app opens https://dinggoo.app/privacy)
   source/terms.ar.md + .en.md          → terms/index.html
   (written here, Arabic + English)     → support/index.html, index.html
+  English pages (1.3; the app in English opens them; the Arabic text prevails), one folder per page:
+  source/privacy-policy.en.md → en/privacy/index.html, source/terms.en.md → en/terms/index.html,
+  en/support/index.html, en/index.html. Each page links to the same page in the other language.
 
-The Arabic texts are the approved ones, copied from the app project (docs/privacy/); the English is a translation
-of them. Edit the texts in source/, never the HTML, then run this again. Plain static files: no scripts, no
+The texts are the approved ones, copied from the app project (docs/privacy/, 26 November 2026); the English is a
+translation of the Arabic, and the Arabic prevails. Edit the texts in source/, never the HTML, then run this again. Plain static files: no scripts, no
 analytics, no outside fonts (Tajawal is hosted here, under its OFL licence in fonts/). Contact: support@dinggoo.app.
 """
 from __future__ import annotations
@@ -53,7 +56,7 @@ footer a{margin:0 8px}
 def inline(text: str) -> str:
     """Escapes, then links only our own addresses: the support email and pages of dinggoo.app."""
     out = html.escape(text, quote=False)
-    out = re.sub(rf"https://{re.escape(DOMAIN)}(/[a-z]*)?", lambda m: f'<a href="{m.group(1) or "/"}">{m.group(0)}</a>', out)
+    out = re.sub(rf"https://{re.escape(DOMAIN)}(/[a-z/]*[a-z])?", lambda m: f'<a href="{m.group(1) or "/"}">{m.group(0)}</a>', out)
     return out.replace(EMAIL, f'<a href="mailto:{EMAIL}">{EMAIL}</a>')
 
 
@@ -95,14 +98,27 @@ def article(text: str, lang: str) -> tuple[str, str]:
     return title, f'<article id="{lang}" lang="{lang}" dir="{direction}">\n<h1>{html.escape(title)}</h1>\n{body}\n</article>'
 
 
-FOOTER = ('<footer><a href="/privacy/">الخصوصية · Privacy</a><a href="/terms/">الشروط · Terms</a>'
-          f'<a href="/support/">الدعم · Support</a><br><a href="mailto:{EMAIL}">{EMAIL}</a></footer>')
+def other(path: str) -> str:
+    """The same page in the other language: /privacy ↔ /en/privacy/, / ↔ /en/."""
+    if path.startswith("/en"):
+        return (path[3:].rstrip("/") + "/") if path[3:].strip("/") else "/"
+    return "/en" + (path.rstrip("/") + "/" if path != "/" else "/")
 
 
-def page(title: str, path: str, content: str, english_link: bool = True) -> str:
-    switch = '<a class="lang" href="#en" lang="en">English</a>' if english_link else ""
+def footer(lang: str) -> str:
+    if lang == "en":
+        return ('<footer><a href="/en/privacy/">Privacy</a><a href="/en/terms/">Terms</a>'
+                f'<a href="/en/support/">Support</a><br><a href="mailto:{EMAIL}">{EMAIL}</a></footer>')
+    return ('<footer><a href="/privacy/">الخصوصية</a><a href="/terms/">الشروط</a>'
+            f'<a href="/support/">الدعم</a><br><a href="mailto:{EMAIL}">{EMAIL}</a></footer>')
+
+
+def page(title: str, path: str, content: str, lang: str = "ar") -> str:
+    en = lang == "en"
+    switch = (f'<a class="lang" href="{other(path)}" lang="ar" dir="rtl">العربية</a>' if en else
+              f'<a class="lang" href="{other(path)}" lang="en">English</a>')
     return f"""<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="{lang}" dir="{"ltr" if en else "rtl"}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -114,19 +130,18 @@ def page(title: str, path: str, content: str, english_link: bool = True) -> str:
 </head>
 <body>
 <main>
-<div class="top"><a class="brand" href="/">DING GOO</a>{switch}</div>
+<div class="top"><a class="brand" href="{"/en/" if en else "/"}">DING GOO</a>{switch}</div>
 {content}
-{FOOTER}
+{footer(lang)}
 </main>
 </body>
 </html>
 """
 
 
-def bilingual(name: str, path: str) -> str:
-    ar_title, ar = article((SRC / f"{name}.ar.md").read_text(encoding="utf-8"), "ar")
-    _, en = article((SRC / f"{name}.en.md").read_text(encoding="utf-8"), "en")
-    return page(ar_title, path, ar + "\n" + en)
+def legal(name: str, path: str, lang: str) -> str:
+    title, body = article((SRC / f"{name}.{lang}.md").read_text(encoding="utf-8"), lang)
+    return page(title, path, body, lang)
 
 
 SUPPORT_AR = f"""دعم دينغ غو (DING GOO)
@@ -138,7 +153,7 @@ SUPPORT_AR = f"""دعم دينغ غو (DING GOO)
 
 حذف الحساب
 
-- من التطبيق: الإعدادات ⚙️ ← «حذف الحساب». تُلغى كل الجلسات فوراً، وتُمحى بيانات العائلة خلال ساعة.
+- من التطبيق: «حسابي» ← «الملف الشخصي» ← «حذف الحساب وجميع البيانات». تُلغى كل الجلسات فوراً، وتُمحى بيانات العائلة خلال ساعة.
 - لا تحتاج مراسلتنا لذلك. وإن لم تستطع الدخول، راسلنا من بريدك المسجّل.
 
 
@@ -153,56 +168,81 @@ SUPPORT_AR = f"""دعم دينغ غو (DING GOO)
 
 - من جهاز ولي الأمر: «ربط جهاز» للطفل، ثم امسح رمز QR بجهاز الطفل، أو افتح عليه رابط الربط.
 - يصلك تنبيه كلما رُبط جهاز جديد بحساب طفلك. ويمكنك إلغاء ربط أي جهاز في أي وقت.
+
+
+روابط
+
+- سياسة الخصوصية: https://{DOMAIN}/privacy
+- شروط الاستخدام: https://{DOMAIN}/terms
 """
 
-SUPPORT_EN = f"""DING GOO Support
+SUPPORT_EN = f"""DING GOO support
 
 Contact: {EMAIL}
 
-Write to us from the email registered to your account, and do not send photos of your children or whole school messages.
+Write to us from the email address on your account, and please don't send photos of your children or whole school messages.
 
 
 Deleting your account
 
-- In the app: Settings ⚙️ → "Delete account". All sessions are cancelled immediately, and the family's data is erased within one hour.
-- You do not need to write to us for that. If you cannot sign in, write to us from your registered email.
+- In the app: ‘Account’ → ‘Profile’ → ‘Delete account and all data’. All sessions end at once, and the family's data is erased within an hour.
+- You don't need to write to us for that. If you can't sign in, write to us from your registered email.
 
 
 Subscription
 
-- Managing and cancelling: from "Manage subscription" in the app, or from the Apple ID settings on your device.
-- You paid but the subscription does not show: "Restore purchases" on the subscription screen.
-- Refunds: handled by Apple under its policies.
+- Manage or cancel: ‘Manage subscription’ in the app, or your Apple ID settings on your device.
+- You paid and the subscription doesn't show: ‘Restore purchases’ on the subscription screen.
+- Refunds: handled by Apple under its own policies.
 
 
 Your child's device
 
-- From the parent's device: "Link device" for the child, then scan the QR code with the child's device, or open the linking link on it.
-- You get a notification whenever a new device is linked to your child's account. You can unlink any device at any time.
+- On the parent's device: ‘Link a device’ for the child, then scan the QR code with the child's device, or open the link on it.
+- You get a notification whenever a new device is linked to your child. You can unlink any device at any time.
+
+
+Links
+
+- Privacy Policy: https://{DOMAIN}/en/privacy
+- Terms of Use: https://{DOMAIN}/en/terms
 """
 
 
-def index() -> str:
-    content = f"""<article class="hero" lang="ar" dir="rtl">
+def index(lang: str = "ar") -> str:
+    if lang == "en":
+        content = """<article class="hero" lang="en" dir="ltr">
 <h1>DING GOO</h1>
-<p>يحوّل رسائل المدرسة إلى مهام منظّمة لكل طفل، على iPhone و iPad.</p>
-<p class="meta" lang="en" dir="ltr">Turns school messages into organised tasks for each child, on iPhone and iPad.</p>
+<p>Turns school messages into organised tasks for each child, on iPhone and iPad.</p>
 <div class="links">
-<a href="/privacy/">سياسة الخصوصية · Privacy</a>
-<a href="/terms/">شروط الاستخدام · Terms</a>
-<a href="/support/">الدعم · Support</a>
+<a href="/en/privacy/">Privacy Policy</a>
+<a href="/en/terms/">Terms of Use</a>
+<a href="/en/support/">Support</a>
 </div>
 </article>"""
-    return page("DING GOO — دينغ غو", "/", content, english_link=False)
+        return page("DING GOO", "/en/", content, "en")
+    content = """<article class="hero" lang="ar" dir="rtl">
+<h1>DING GOO</h1>
+<p>يحوّل رسائل المدرسة إلى مهام منظّمة لكل طفل، على iPhone و iPad.</p>
+<div class="links">
+<a href="/privacy/">سياسة الخصوصية</a>
+<a href="/terms/">شروط الاستخدام</a>
+<a href="/support/">الدعم</a>
+</div>
+</article>"""
+    return page("DING GOO — دينغ غو", "/", content)
 
 
 def build(out: Path = ROOT) -> list[str]:
     files = {
         "index.html": index(),
-        "privacy/index.html": bilingual("privacy-policy", "/privacy"),
-        "terms/index.html": bilingual("terms", "/terms"),
-        "support/index.html": page("دعم دينغ غو · DING GOO Support", "/support",
-                                   article(SUPPORT_AR, "ar")[1] + "\n" + article(SUPPORT_EN, "en")[1]),
+        "privacy/index.html": legal("privacy-policy", "/privacy", "ar"),
+        "terms/index.html": legal("terms", "/terms", "ar"),
+        "support/index.html": page("دعم دينغ غو", "/support", article(SUPPORT_AR, "ar")[1]),
+        "en/index.html": index("en"),
+        "en/privacy/index.html": legal("privacy-policy", "/en/privacy", "en"),
+        "en/terms/index.html": legal("terms", "/en/terms", "en"),
+        "en/support/index.html": page("DING GOO support", "/en/support", article(SUPPORT_EN, "en")[1], "en"),
         "CNAME": DOMAIN + "\n",                     # GitHub Pages: the custom domain
         ".nojekyll": "",                               # serve the files exactly as they are
     }
