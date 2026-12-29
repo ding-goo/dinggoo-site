@@ -9,7 +9,8 @@
   (written here, Arabic only)          → tiktok/index.html, tiktok-ad/index.html: App Store download pages
 
 The texts are the approved ones, copied from the app project (docs/privacy/, 26 November 2026); the English is a
-translation of the Arabic, and the Arabic prevails. Edit the texts in source/, never the HTML, then run this again. Plain static files: no scripts, no
+translation of the Arabic, and the Arabic prevails. Edit the texts in source/, never the HTML, then run this again. Plain static files: no scripts (but the
+TikTok card on the download pages), no
 analytics, no outside fonts (Tajawal is hosted here, under its OFL licence in fonts/). Contact: support@dinggoo.app.
 """
 from __future__ import annotations
@@ -247,6 +248,65 @@ DOWNLOAD_CSS = """
 .store:active{opacity:.85}
 .store:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .get .hint{color:var(--muted);font-size:16px;line-height:1.8;margin:20px 0 0}
+.tiktok{background:var(--card);border:2px solid var(--accent);border-radius:20px;padding:18px 18px 14px;margin:0 0 20px;text-align:start}
+.tiktok[hidden]{display:none}
+.tiktok h2{margin:0 0 8px;font-size:24px;line-height:1.4;text-align:center}
+.tiktok ol{margin:0 0 16px;padding-inline-start:28px;font-size:21px;font-weight:700;line-height:1.5}
+.tiktok li{margin:8px 0}
+.tiktok li::marker{color:var(--accent)}
+.copy{display:block;width:100%;padding:13px 16px;border:0;border-radius:16px;background:var(--tint);color:var(--accent);font:inherit;font-weight:700;font-size:19px;cursor:pointer}
+.copy:active{opacity:.85}
+.copy:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.tiktok p{margin:10px 0 0;font-size:17px;text-align:center}
+.get.in-tiktok{justify-content:flex-start;padding-top:20px}
+.in-tiktok img{max-width:180px}
+.in-tiktok .tag{font-size:18px;margin:12px 0 16px}
+"""
+
+# TikTok's in-app browser blocks the App Store: there (by user agent) the page shows how to open it in the browser.
+# Everywhere else the card stays hidden and the page is as it was. The only script on the site; it sends nothing.
+TIKTOK_CARD = """<section class="tiktok" id="tiktok" hidden>
+<h2>للتحميل من تيك توك:</h2>
+<ol>
+<li>اضغطي ••• أعلى الشاشة</li>
+<li>اختاري «فتح في المتصفح»</li>
+<li>اضغطي حمّلي من App Store</li>
+</ol>
+<button class="copy" id="copy" type="button" aria-live="polite">انسخي اسم التطبيق</button>
+<p>أو ابحثي عنه في App Store</p>
+</section>
+<script>
+(function () {
+  if (!/TikTok|musical_ly|trill|Bytedance|ttwebview|aweme/i.test(navigator.userAgent)) return;
+  var NAME = "DING GOO", card = document.getElementById("tiktok"), button = document.getElementById("copy");
+  var label = button.textContent, timer;
+  card.hidden = false;
+  card.parentNode.classList.add("in-tiktok");
+  function show(ok) {
+    button.textContent = ok ? "تم النسخ ✓" : "اسم التطبيق: " + NAME;
+    clearTimeout(timer);
+    if (ok) timer = setTimeout(function () { button.textContent = label; }, 2500);
+  }
+  function oldCopy() {  // for in-app browsers without the clipboard API
+    var field = document.createElement("textarea"), ok = false;
+    field.value = NAME;
+    field.readOnly = true;
+    field.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(field);
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(0, NAME.length);
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    field.remove();
+    button.focus({ preventScroll: true });
+    return ok;
+  }
+  button.addEventListener("click", function () {
+    if (oldCopy()) return show(true);
+    if (!navigator.clipboard) return show(false);
+    navigator.clipboard.writeText(NAME).then(function () { show(true); }, function () { show(false); });
+  });
+})();
+</script>
 """
 
 
@@ -267,7 +327,7 @@ def download(path: str, ct: str) -> str:
 <main class="get">
 <h1><img src="/logo-480.png" width="480" height="308" alt="DING GOO"></h1>
 <p class="tag">يحوّل رسائل المدرسة إلى مهام منظّمة لكل طفل، على iPhone و iPad.</p>
-<a class="store" href="{html.escape(STORE.format(ct=ct))}">حمّلي من App Store</a>
+{TIKTOK_CARD}<a class="store" href="{html.escape(STORE.format(ct=ct))}">حمّلي من App Store</a>
 <p class="hint">إذا ما فتح المتجر، اضغطي ••• ثم فتح في المتصفح، أو ابحثي عن DING GOO في App Store</p>
 </main>
 </body>
