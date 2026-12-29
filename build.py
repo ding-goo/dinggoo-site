@@ -6,6 +6,7 @@
   English pages (1.3; the app in English opens them; the Arabic text prevails), one folder per page:
   source/privacy-policy.en.md → en/privacy/index.html, source/terms.en.md → en/terms/index.html,
   en/support/index.html, en/index.html. Each page links to the same page in the other language.
+  (written here, Arabic only)          → tiktok/index.html, tiktok-ad/index.html: App Store download pages
 
 The texts are the approved ones, copied from the app project (docs/privacy/, 26 November 2026); the English is a
 translation of the Arabic, and the Arabic prevails. Edit the texts in source/, never the HTML, then run this again. Plain static files: no scripts, no
@@ -233,6 +234,47 @@ def index(lang: str = "ar") -> str:
     return page("DING GOO — دينغ غو", "/", content)
 
 
+# Download pages for TikTok: the link in bio and the ad. One App Store campaign each (ct=), so App Store Connect
+# counts them apart. A plain link, no redirect: TikTok's in-app browser may not open the store by itself.
+STORE = "https://apps.apple.com/ae/app/id6818141465?pt=126692276&ct={ct}&mt=8"
+
+DOWNLOAD_CSS = """
+.get{min-height:100vh;min-height:100svh;max-width:480px;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:32px 24px}
+.get h1{margin:0;line-height:0}
+.get img{width:100%;max-width:300px;height:auto}
+.get .tag{font-size:21px;line-height:1.6;margin:24px 0 28px}
+.store{display:block;padding:18px 20px;border-radius:20px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:22px;line-height:1.4;text-decoration:none}
+.store:active{opacity:.85}
+.store:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.get .hint{color:var(--muted);font-size:16px;line-height:1.8;margin:20px 0 0}
+"""
+
+
+def download(path: str, ct: str) -> str:
+    return f"""<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>DING GOO — دينغ غو</title>
+<link rel="canonical" href="https://{DOMAIN}{path}">
+<style>{CSS}{DOWNLOAD_CSS}</style>
+</head>
+<body>
+<main class="get">
+<h1><img src="/logo-480.png" width="480" height="308" alt="DING GOO"></h1>
+<p class="tag">يحوّل رسائل المدرسة إلى مهام منظّمة لكل طفل، على iPhone و iPad.</p>
+<a class="store" href="{html.escape(STORE.format(ct=ct))}">حمّلي من App Store</a>
+<p class="hint">إذا ما فتح المتجر، اضغطي ••• ثم فتح في المتصفح، أو ابحثي عن DING GOO في App Store</p>
+</main>
+</body>
+</html>
+"""
+
+
 def build(out: Path = ROOT) -> list[str]:
     files = {
         "index.html": index(),
@@ -243,6 +285,8 @@ def build(out: Path = ROOT) -> list[str]:
         "en/privacy/index.html": legal("privacy-policy", "/en/privacy", "en"),
         "en/terms/index.html": legal("terms", "/en/terms", "en"),
         "en/support/index.html": page("DING GOO support", "/en/support", article(SUPPORT_EN, "en")[1], "en"),
+        "tiktok/index.html": download("/tiktok", "tt_bio"),
+        "tiktok-ad/index.html": download("/tiktok-ad", "tt_jan27"),
         "CNAME": DOMAIN + "\n",                     # GitHub Pages: the custom domain
         ".nojekyll": "",                               # serve the files exactly as they are
     }
